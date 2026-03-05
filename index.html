@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MX Master 3S - Mouse Button Tester</title>
+<style>
+  :root {
+    --bg: #1a1a2e;
+    --surface: #16213e;
+    --border: #0f3460;
+    --text: #e0e0e0;
+    --text-dim: #8888aa;
+    --accent: #e94560;
+    --accent-glow: rgba(233, 69, 96, 0.4);
+    --green: #4ecca3;
+    --green-glow: rgba(78, 204, 163, 0.4);
+    --blue: #3a86ff;
+    --blue-glow: rgba(58, 134, 255, 0.4);
+    --orange: #ff9f1c;
+    --orange-glow: rgba(255, 159, 28, 0.4);
+    --purple: #b388ff;
+    --purple-glow: rgba(179, 136, 255, 0.4);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  header {
+    text-align: center;
+    padding: 24px 16px 8px;
+  }
+
+  header h1 {
+    font-size: 1.6rem;
+    font-weight: 600;
+    letter-spacing: -0.5px;
+  }
+
+  header h1 span { color: var(--accent); }
+
+  header p {
+    color: var(--text-dim);
+    font-size: 0.85rem;
+    margin-top: 4px;
+  }
+
+  .layout {
+    display: flex;
+    gap: 24px;
+    max-width: 1200px;
+    margin: 16px auto;
+    padding: 0 24px;
+    align-items: flex-start;
+  }
+
+  .mouse-panel {
+    flex: 0 0 480px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .mouse-container {
+    position: relative;
+    width: 360px;
+    height: 520px;
+  }
+
+  /* SVG Mouse Styles */
+  .mouse-body {
+    fill: #2a2a3e;
+    stroke: #444466;
+    stroke-width: 2;
+  }
+
+  .btn-zone {
+    fill: transparent;
+    stroke: transparent;
+    cursor: pointer;
+    transition: fill 0.15s, filter 0.15s;
+  }
+
+  .btn-zone:hover {
+    fill: rgba(255, 255, 255, 0.05);
+  }
+
+  .btn-zone.active {
+    transition: fill 0.05s, filter 0.05s;
+  }
+
+  .btn-zone.active.left-click { fill: rgba(233, 69, 96, 0.35); filter: drop-shadow(0 0 12px var(--accent-glow)); }
+  .btn-zone.active.right-click { fill: rgba(78, 204, 163, 0.35); filter: drop-shadow(0 0 12px var(--green-glow)); }
+  .btn-zone.active.middle-click { fill: rgba(58, 134, 255, 0.35); filter: drop-shadow(0 0 12px var(--blue-glow)); }
+  .btn-zone.active.back-btn { fill: rgba(255, 159, 28, 0.35); filter: drop-shadow(0 0 12px var(--orange-glow)); }
+  .btn-zone.active.forward-btn { fill: rgba(179, 136, 255, 0.35); filter: drop-shadow(0 0 12px var(--purple-glow)); }
+  .btn-zone.active.gesture-btn { fill: rgba(233, 69, 96, 0.35); filter: drop-shadow(0 0 12px var(--accent-glow)); }
+
+  .scroll-indicator {
+    position: absolute;
+    pointer-events: none;
+    font-size: 1.4rem;
+    font-weight: 700;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .scroll-indicator.visible {
+    opacity: 1;
+    transition: opacity 0.05s;
+  }
+
+  #scroll-up { top: 50px; left: 168px; color: var(--blue); }
+  #scroll-down { top: 170px; left: 168px; color: var(--blue); }
+  #scroll-left { top: 310px; left: 20px; color: var(--orange); }
+  #scroll-right { top: 310px; left: 100px; color: var(--orange); }
+
+  /* Button status grid */
+  .status-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    width: 100%;
+    max-width: 400px;
+    margin-top: 16px;
+  }
+
+  .status-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    text-align: center;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+
+  .status-card .label {
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .status-card .state {
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin-top: 2px;
+    color: var(--text-dim);
+  }
+
+  .status-card.active {
+    box-shadow: 0 0 12px var(--accent-glow);
+  }
+
+  .status-card.active .state { color: var(--accent); }
+  .status-card.detected .state { color: var(--green); }
+  .status-card.detected { border-color: var(--green); }
+
+  /* Log panel */
+  .log-panel {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .log-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+
+  .log-header h2 {
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  .log-header button {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    padding: 4px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.75rem;
+  }
+
+  .log-header button:hover {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+
+  .log-container {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    height: 560px;
+    overflow-y: auto;
+    font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', monospace;
+    font-size: 0.78rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .log-entry {
+    padding: 6px 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    animation: fadeIn 0.15s ease-out;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .log-entry .time {
+    color: var(--text-dim);
+    flex-shrink: 0;
+    font-size: 0.7rem;
+  }
+
+  .log-entry .event-type {
+    font-weight: 600;
+    flex-shrink: 0;
+    min-width: 90px;
+  }
+
+  .log-entry .detail {
+    color: var(--text-dim);
+  }
+
+  .log-entry.mouse-down .event-type { color: var(--accent); }
+  .log-entry.mouse-up .event-type { color: var(--green); }
+  .log-entry.scroll .event-type { color: var(--blue); }
+  .log-entry.keyboard .event-type { color: var(--purple); }
+  .log-entry.click .event-type { color: var(--orange); }
+
+  .counter-bar {
+    display: flex;
+    gap: 12px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+  }
+
+  .counter {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 14px;
+    text-align: center;
+  }
+
+  .counter .count-label {
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .counter .count-value {
+    font-size: 1.2rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .info-note {
+    margin-top: 12px;
+    padding: 10px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    line-height: 1.5;
+  }
+
+  .info-note strong { color: var(--text); }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .layout {
+      flex-direction: column;
+      align-items: center;
+    }
+    .mouse-panel { flex: none; }
+    .log-panel { width: 100%; }
+    .log-container { height: 350px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>MX Master 3S <span>Button Tester</span></h1>
+  <p>Klikejte, scrollujte a testujte jednotliva tlacitka mysi</p>
+</header>
+
+<div class="layout">
+  <div class="mouse-panel">
+    <div class="mouse-container">
+      <svg viewBox="0 0 360 520" width="360" height="520" xmlns="http://www.w3.org/2000/svg">
+        <!-- Mouse body -->
+        <path class="mouse-body" d="
+          M 180 20
+          C 100 20, 50 60, 45 140
+          C 40 220, 42 320, 50 380
+          C 58 440, 90 490, 140 500
+          C 170 506, 210 506, 240 496
+          C 290 480, 310 440, 315 380
+          C 320 320, 320 220, 315 140
+          C 310 60, 260 20, 180 20
+          Z
+        "/>
+
+        <!-- Center divider line -->
+        <line x1="180" y1="28" x2="180" y2="240" stroke="#333355" stroke-width="1.5"/>
+
+        <!-- Scroll wheel well -->
+        <rect x="163" y="90" width="34" height="70" rx="17" ry="17" fill="#1a1a2e" stroke="#444466" stroke-width="1.5"/>
+        <!-- Scroll wheel -->
+        <rect x="168" y="100" width="24" height="50" rx="12" ry="12" fill="#333355" stroke="#555577" stroke-width="1"/>
+        <!-- Scroll wheel lines -->
+        <line x1="173" y1="115" x2="187" y2="115" stroke="#444466" stroke-width="0.8"/>
+        <line x1="173" y1="125" x2="187" y2="125" stroke="#444466" stroke-width="0.8"/>
+        <line x1="173" y1="135" x2="187" y2="135" stroke="#444466" stroke-width="0.8"/>
+
+        <!-- Mode shift button (below scroll wheel) -->
+        <rect x="171" y="170" width="18" height="10" rx="3" fill="#333355" stroke="#444466" stroke-width="1"/>
+        <text x="180" y="210" text-anchor="middle" fill="#555577" font-size="8" font-family="sans-serif">mode shift</text>
+        <text x="180" y="220" text-anchor="middle" fill="#444466" font-size="7" font-family="sans-serif">(nedetekovat.)</text>
+
+        <!-- Thumb area / side buttons area -->
+        <path d="M 45 250 C 40 260, 38 280, 40 300 C 42 320, 48 340, 55 355"
+              fill="none" stroke="#444466" stroke-width="1.5"/>
+
+        <!-- Thumb wheel (horizontal scroll) -->
+        <ellipse cx="62" cy="310" rx="18" ry="10" fill="#333355" stroke="#555577" stroke-width="1"/>
+        <line x1="55" y1="310" x2="69" y2="310" stroke="#444466" stroke-width="0.8"/>
+
+        <!-- Button zones (interactive) -->
+        <!-- Left click -->
+        <path id="zone-left" class="btn-zone left-click" d="
+          M 178 28
+          C 130 28, 80 55, 65 120
+          L 65 235
+          L 178 235
+          Z
+        "/>
+
+        <!-- Right click -->
+        <path id="zone-right" class="btn-zone right-click" d="
+          M 182 28
+          C 230 28, 280 55, 295 120
+          L 295 235
+          L 182 235
+          Z
+        "/>
+
+        <!-- Middle click (scroll wheel) -->
+        <rect id="zone-middle" class="btn-zone middle-click" x="163" y="90" width="34" height="70" rx="17" ry="17"/>
+
+        <!-- Back button (thumb, upper) -->
+        <rect id="zone-back" class="btn-zone back-btn" x="46" y="255" width="30" height="24" rx="6"/>
+        <text x="61" y="271" text-anchor="middle" fill="#666688" font-size="8" font-family="sans-serif" pointer-events="none">Back</text>
+
+        <!-- Forward button (thumb, lower) -->
+        <rect id="zone-forward" class="btn-zone forward-btn" x="46" y="283" width="30" height="24" rx="6"/>
+        <text x="61" y="299" text-anchor="middle" fill="#666688" font-size="8" font-family="sans-serif" pointer-events="none">Fwd</text>
+
+        <!-- Gesture button -->
+        <ellipse id="zone-gesture" class="btn-zone gesture-btn" cx="55" cy="350" rx="16" ry="14"/>
+        <text x="55" y="354" text-anchor="middle" fill="#666688" font-size="7" font-family="sans-serif" pointer-events="none">Gesture</text>
+
+        <!-- Thumb wheel zone (for horizontal scroll visual) -->
+        <ellipse id="zone-hscroll" class="btn-zone" cx="62" cy="310" rx="20" ry="12" style="pointer-events: none;"/>
+
+        <!-- Labels -->
+        <text x="130" y="140" text-anchor="middle" fill="#666688" font-size="10" font-family="sans-serif" pointer-events="none">L</text>
+        <text x="240" y="140" text-anchor="middle" fill="#666688" font-size="10" font-family="sans-serif" pointer-events="none">R</text>
+      </svg>
+
+      <!-- Scroll direction indicators -->
+      <div id="scroll-up" class="scroll-indicator">&uarr;</div>
+      <div id="scroll-down" class="scroll-indicator">&darr;</div>
+      <div id="scroll-left" class="scroll-indicator">&larr;</div>
+      <div id="scroll-right" class="scroll-indicator">&rarr;</div>
+    </div>
+
+    <!-- Status cards -->
+    <div class="status-grid">
+      <div class="status-card" id="status-left">
+        <div class="label">Leve</div>
+        <div class="state">---</div>
+      </div>
+      <div class="status-card" id="status-middle">
+        <div class="label">Stredni</div>
+        <div class="state">---</div>
+      </div>
+      <div class="status-card" id="status-right">
+        <div class="label">Prave</div>
+        <div class="state">---</div>
+      </div>
+      <div class="status-card" id="status-back">
+        <div class="label">Zpet</div>
+        <div class="state">---</div>
+      </div>
+      <div class="status-card" id="status-forward">
+        <div class="label">Vpred</div>
+        <div class="state">---</div>
+      </div>
+      <div class="status-card" id="status-gesture">
+        <div class="label">Gesture</div>
+        <div class="state">---</div>
+      </div>
+      <div class="status-card" id="status-vscroll">
+        <div class="label">Vert. scroll</div>
+        <div class="state">---</div>
+      </div>
+      <div class="status-card" id="status-hscroll">
+        <div class="label">Horiz. scroll</div>
+        <div class="state">---</div>
+      </div>
+      <div class="status-card" id="status-mode">
+        <div class="label">Mode shift</div>
+        <div class="state" style="font-size:0.7rem">N/A</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="log-panel">
+    <div class="log-header">
+      <h2>Event Log</h2>
+      <button onclick="clearLog()">Vymazat log</button>
+    </div>
+    <div class="log-container" id="log"></div>
+
+    <div class="counter-bar">
+      <div class="counter">
+        <div class="count-label">Leve</div>
+        <div class="count-value" id="cnt-left">0</div>
+      </div>
+      <div class="counter">
+        <div class="count-label">Prave</div>
+        <div class="count-value" id="cnt-right">0</div>
+      </div>
+      <div class="counter">
+        <div class="count-label">Stredni</div>
+        <div class="count-value" id="cnt-middle">0</div>
+      </div>
+      <div class="counter">
+        <div class="count-label">Zpet</div>
+        <div class="count-value" id="cnt-back">0</div>
+      </div>
+      <div class="counter">
+        <div class="count-label">Vpred</div>
+        <div class="count-value" id="cnt-forward">0</div>
+      </div>
+      <div class="counter">
+        <div class="count-label">Scroll V</div>
+        <div class="count-value" id="cnt-vscroll">0</div>
+      </div>
+      <div class="counter">
+        <div class="count-label">Scroll H</div>
+        <div class="count-value" id="cnt-hscroll">0</div>
+      </div>
+    </div>
+
+    <div class="info-note">
+      <strong>Tip:</strong> Klikejte kamkoli na stranku. Prava mys, stredni tlacitko i back/forward jsou detekovana.
+      Gesture button posila <strong>Ctrl+Alt+Tab</strong> (detekce pres klavesnici).
+      Mode shift je hardwarovy — nelze detekovat v prohlizeci.
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  // --- State ---
+  const counters = {
+    left: 0, right: 0, middle: 0, back: 0, forward: 0, vscroll: 0, hscroll: 0
+  };
+
+  const detected = new Set();
+  let scrollTimeouts = { up: null, down: null, left: null, right: null };
+
+  // --- Helpers ---
+  const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => document.querySelectorAll(sel);
+  const logEl = $('#log');
+
+  function timestamp() {
+    const d = new Date();
+    return d.toLocaleTimeString('cs-CZ', { hour12: false }) + '.' + String(d.getMilliseconds()).padStart(3, '0');
+  }
+
+  function addLog(type, cssClass, detail) {
+    const entry = document.createElement('div');
+    entry.className = 'log-entry ' + cssClass;
+    entry.innerHTML = `<span class="time">${timestamp()}</span><span class="event-type">${type}</span><span class="detail">${detail}</span>`;
+    logEl.prepend(entry);
+
+    // Keep log manageable
+    while (logEl.children.length > 500) {
+      logEl.removeChild(logEl.lastChild);
+    }
+  }
+
+  window.clearLog = function() {
+    logEl.innerHTML = '';
+    addLog('SYSTEM', '', 'Log vymazan');
+  };
+
+  function updateCounter(name) {
+    counters[name]++;
+    $(`#cnt-${name}`).textContent = counters[name];
+  }
+
+  function markDetected(name) {
+    if (detected.has(name)) return;
+    detected.add(name);
+    const card = $(`#status-${name}`);
+    if (card) card.classList.add('detected');
+  }
+
+  function setCardState(name, state) {
+    const card = $(`#status-${name}`);
+    if (!card) return;
+    const stateEl = card.querySelector('.state');
+
+    if (state === 'down') {
+      card.classList.add('active');
+      stateEl.textContent = 'STISKNUTO';
+    } else if (state === 'up') {
+      card.classList.remove('active');
+      stateEl.textContent = 'OK';
+    } else {
+      stateEl.textContent = state;
+    }
+  }
+
+  function activateZone(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.add('active');
+  }
+
+  function deactivateZone(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('active');
+  }
+
+  // Button number -> config mapping
+  const buttonMap = {
+    0: { name: 'left', zone: 'zone-left', label: 'Leve tlacitko' },
+    1: { name: 'middle', zone: 'zone-middle', label: 'Stredni tlacitko' },
+    2: { name: 'right', zone: 'zone-right', label: 'Prave tlacitko' },
+    3: { name: 'back', zone: 'zone-back', label: 'Zpet (palec)' },
+    4: { name: 'forward', zone: 'zone-forward', label: 'Vpred (palec)' },
+  };
+
+  // --- Mouse button events ---
+  document.addEventListener('mousedown', (e) => {
+    const btn = buttonMap[e.button];
+    if (!btn) {
+      addLog('mousedown', 'mouse-down', `button=${e.button} (neznamy)`);
+      return;
+    }
+
+    activateZone(btn.zone);
+    setCardState(btn.name, 'down');
+    markDetected(btn.name);
+    addLog('mousedown', 'mouse-down', `${btn.label} (button=${e.button})`);
+  });
+
+  document.addEventListener('mouseup', (e) => {
+    const btn = buttonMap[e.button];
+    if (!btn) {
+      addLog('mouseup', 'mouse-up', `button=${e.button} (neznamy)`);
+      return;
+    }
+
+    deactivateZone(btn.zone);
+    setCardState(btn.name, 'up');
+    updateCounter(btn.name);
+    addLog('mouseup', 'mouse-up', `${btn.label} (button=${e.button})`);
+  });
+
+  // Log click/auxclick
+  document.addEventListener('click', (e) => {
+    addLog('click', 'click', `button=${e.button}`);
+  });
+
+  document.addEventListener('auxclick', (e) => {
+    addLog('auxclick', 'click', `button=${e.button}`);
+    e.preventDefault();
+  });
+
+  // --- Prevent default browser behaviors ---
+  document.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+  });
+
+  // Prevent back/forward navigation
+  window.addEventListener('popstate', (e) => {
+    e.preventDefault();
+  });
+
+  // --- Scroll events ---
+  document.addEventListener('wheel', (e) => {
+    e.preventDefault();
+
+    // Vertical scroll
+    if (Math.abs(e.deltaY) > 0) {
+      const dir = e.deltaY > 0 ? 'down' : 'up';
+      const amount = Math.abs(Math.round(e.deltaY));
+
+      updateCounter('vscroll');
+      markDetected('vscroll');
+      setCardState('vscroll', dir === 'up' ? 'NAHORU' : 'DOLU');
+
+      addLog('wheel', 'scroll', `vertikalni: ${dir === 'up' ? '\u2191' : '\u2193'} deltaY=${Math.round(e.deltaY)}`);
+
+      // Show arrow indicator
+      const arrowId = `scroll-${dir}`;
+      $(`#${arrowId}`).classList.add('visible');
+      clearTimeout(scrollTimeouts[dir]);
+      scrollTimeouts[dir] = setTimeout(() => {
+        $(`#${arrowId}`).classList.remove('visible');
+        setCardState('vscroll', 'OK');
+      }, 200);
+    }
+
+    // Horizontal scroll
+    if (Math.abs(e.deltaX) > 0) {
+      const dir = e.deltaX > 0 ? 'right' : 'left';
+      const amount = Math.abs(Math.round(e.deltaX));
+
+      updateCounter('hscroll');
+      markDetected('hscroll');
+      setCardState('hscroll', dir === 'left' ? 'VLEVO' : 'VPRAVO');
+
+      // Highlight thumb wheel
+      const hzone = document.getElementById('zone-hscroll');
+      if (hzone) {
+        hzone.style.fill = 'rgba(255, 159, 28, 0.35)';
+        hzone.style.filter = 'drop-shadow(0 0 12px rgba(255,159,28,0.4))';
+        setTimeout(() => {
+          hzone.style.fill = 'transparent';
+          hzone.style.filter = 'none';
+        }, 200);
+      }
+
+      addLog('wheel', 'scroll', `horizontalni: ${dir === 'left' ? '\u2190' : '\u2192'} deltaX=${Math.round(e.deltaX)}`);
+
+      const arrowId = `scroll-${dir}`;
+      $(`#${arrowId}`).classList.add('visible');
+      clearTimeout(scrollTimeouts[dir]);
+      scrollTimeouts[dir] = setTimeout(() => {
+        $(`#${arrowId}`).classList.remove('visible');
+        setCardState('hscroll', 'OK');
+      }, 200);
+    }
+  }, { passive: false });
+
+  // --- Gesture button detection (Ctrl+Alt+Tab) ---
+  let gestureKeys = { ctrl: false, alt: false };
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Control') gestureKeys.ctrl = true;
+    if (e.key === 'Alt') gestureKeys.alt = true;
+
+    if (gestureKeys.ctrl && gestureKeys.alt && e.key === 'Tab') {
+      e.preventDefault();
+      activateZone('zone-gesture');
+      setCardState('gesture', 'down');
+      markDetected('gesture');
+      addLog('gesture', 'keyboard', 'Gesture button (Ctrl+Alt+Tab)');
+
+      setTimeout(() => {
+        deactivateZone('zone-gesture');
+        setCardState('gesture', 'up');
+      }, 300);
+    }
+
+    // Log all key events for debugging
+    if (e.key !== 'Control' && e.key !== 'Alt' && e.key !== 'Shift') {
+      addLog('keydown', 'keyboard', `key="${e.key}" code="${e.code}" ctrl=${e.ctrlKey} alt=${e.altKey}`);
+    }
+  });
+
+  document.addEventListener('keyup', (e) => {
+    if (e.key === 'Control') gestureKeys.ctrl = false;
+    if (e.key === 'Alt') gestureKeys.alt = false;
+  });
+
+  // --- Prevent middle-click auto-scroll ---
+  document.addEventListener('mousedown', (e) => {
+    if (e.button === 1) e.preventDefault();
+  });
+
+  // --- Prevent back/forward with mouse buttons ---
+  document.addEventListener('mousedown', (e) => {
+    if (e.button === 3 || e.button === 4) e.preventDefault();
+  });
+  document.addEventListener('mouseup', (e) => {
+    if (e.button === 3 || e.button === 4) e.preventDefault();
+  });
+
+  // --- Initial log entry ---
+  addLog('SYSTEM', '', 'Mouse tester pripraven. Klikejte a scrollujte pro testovani.');
+
+})();
+</script>
+
+</body>
+</html>
